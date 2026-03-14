@@ -1,4 +1,51 @@
-# This file is automatically added by @npmcli/template-oss. Do not edit.
+onst { ethers } = require("hardhat");
+
+async function main() {
+  const [deployer] = await ethers.getSigners();
+  console.log("Deploying from ClaraJean Rawiri wallet:", deployer.address);
+
+  const network = hre.network.name;
+
+  // Chain-specific addresses (verified March 2026)
+  const addresses = {
+    mainnet: { usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", aavePool: "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2" },
+    polygon: { usdc: "0x3c499c542cEF5E3811e9aB9aA7aC2A8A4e4e5f6d", aavePool: "0x794a61358D6845594F94dc1DB02A252b5b4814aD" },
+    arbitrum: { usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", aavePool: "0x794a61358D6845594F94dc1DB02A252b5b4814aD" },
+    optimism: { usdc: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", aavePool: "0x794a61358D6845594F94dc1DB02A252b5b4814aD" },
+    base: { usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", aavePool: "0xa238dd80C259a72e81d7e4664a9801593F98d1c5" }
+  };
+
+  const { usdc: USDC_ADDR, aavePool: AAVE_ADDR } = addresses[network] || addresses.polygon;
+  console.log(`Deploying to ${network} using your Infura RPC...`);
+
+  // 1. Deploy Yield Vault (temp escrow = deployer)
+  const Vault = await ethers.getContractFactory("ZenpayYieldVault");
+  const vault = await Vault.deploy(USDC_ADDR, AAVE_ADDR, deployer.address, deployer.address);
+  await vault.waitForDeployment();
+  console.log("ZenpayYieldVault:", await vault.getAddress());
+
+  // 2. Deploy AI Fraud Multisig (5 signers = you + 4 placeholders; update later)
+  const Fraud = await ethers.getContractFactory("ZenpayAIFraudMultisig");
+  const fraud = await Fraud.deploy([deployer.address, deployer.address, deployer.address, deployer.address, deployer.address], deployer.address);
+  await fraud.waitForDeployment();
+  console.log("ZenpayAIFraudMultisig:", await fraud.getAddress());
+
+  // 3. Deploy Escrow
+  const Escrow = await ethers.getContractFactory("ZenpayEscrow");
+  const escrow = await Escrow.deploy(USDC_ADDR, await vault.getAddress(), await fraud.getAddress(), 75, 86400);
+  await escrow.waitForDeployment();
+  console.log("ZenpayEscrow:", await escrow.getAddress());
+
+  // 4. Update vault to point to real escrow (ClaraJean owns it)
+  await vault.updateEscrowContract(await escrow.getAddress());
+  console.log("✅ Vault now locked to real Escrow Trust");
+
+  console.log("\n🎉 ZENPAY fully deployed!");
+  console.log("ClaraJean Rawiri now controls everything via multisig + ownership.");
+  console.log("Next: Update signers in FraudMultisig + AI oracle address.");
+}
+
+main().catch(console.error);# This file is automatically added by @npmcli/template-oss. Do not edit.
 
 version: 2
 
